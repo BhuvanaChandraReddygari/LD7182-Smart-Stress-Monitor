@@ -1,0 +1,8 @@
+# Keep real credentials off GitHub
+secrets.h
+
+# Arduino build artefacts
+build/
+*.elf
+*.bin
+*.hex

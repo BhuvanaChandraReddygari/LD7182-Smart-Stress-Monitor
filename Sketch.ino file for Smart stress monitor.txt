@@ -1,0 +1,78 @@
+#include <DHT.h>
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+#define DHT_PIN  4
+#define HR_PIN   5
+#define GSR_PIN  6
+#define LED_LOW  15
+#define LED_MED  16
+#define LED_HIGH 17
+#define DHT_TYPE DHT22
+
+DHT dht(DHT_PIN, DHT_TYPE);
+Adafruit_SSD1306 display(128, 64, &Wire, -1);
+
+int classifyStress(float hr, float hrv, float temp, float gsr) {
+  float hr_n   = (hr   - 55.0f) / 65.0f;
+  float hrv_n  = (hrv  - 20.0f) / 80.0f;
+  float temp_n = (temp - 35.0f) / 3.5f;
+  float gsr_n  =  gsr            / 1023.0f;
+  float score  = (hr_n * 0.35f) + ((1.0f - hrv_n) * 0.30f)
+               + (temp_n * 0.20f) + (gsr_n * 0.15f);
+  if      (score < 0.35f) return 0;
+  else if (score < 0.65f) return 1;
+  else                    return 2;
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LED_LOW,  OUTPUT);
+  pinMode(LED_MED,  OUTPUT);
+  pinMode(LED_HIGH, OUTPUT);
+  dht.begin();
+  Wire.begin(8, 9);
+  display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  display.clearDisplay();
+  display.setTextColor(WHITE);
+  display.setTextSize(1);
+  display.setCursor(0, 0);
+  display.println("Smart Stress Monitor");
+  display.println("  Booting...");
+  display.display();
+  delay(2000);
+}
+
+void loop() {
+  float temp = dht.readTemperature();
+  if (isnan(temp)) temp = 36.5f;
+
+  float hr  = 105.0f;
+  float hrv = 25.0f;
+  float gsr = 800.0f;
+
+  int stress = classifyStress(hr, hrv, temp, gsr);
+  const char* label = (stress == 0) ? "LOW" : (stress == 1) ? "MEDIUM" : "HIGH";
+
+  digitalWrite(LED_LOW,  stress == 0);
+  digitalWrite(LED_MED,  stress == 1);
+  digitalWrite(LED_HIGH, stress == 2);
+
+  display.clearDisplay();
+  display.setTextSize(1);
+  display.setCursor(0, 0);
+  display.println("= STRESS MONITOR =");
+  display.printf("HR:   %.1f BPM\n", hr);
+  display.printf("HRV:  %.1f ms\n",  hrv);
+  display.printf("Temp: %.1f C\n",   temp);
+  display.printf("GSR:  %.0f\n",     gsr);
+  display.println("------------------");
+  display.setTextSize(2);
+  display.println(label);
+  display.display();
+
+  Serial.printf("HR:%.1f HRV:%.1f Temp:%.1f GSR:%.0f -> %s\n",
+                hr, hrv, temp, gsr, label);
+  delay(2000);
+}
